@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KonyalimSQL — Akıllı Veritabanı & Doğal Dil Asistanı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js (Grafik Görünümü için) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Bildirim (Toast) Alanı -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Tablo Önizleme Modalı -->
+    <div id="tablePreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="w-full max-w-4xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-4 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                        <i data-lucide="table" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 id="modalTableName" class="font-mono text-sm font-bold text-slate-900 dark:text-white">Tablo Önizleme</h3>
+                        <p id="modalTableDesc" class="text-xs text-slate-500 dark:text-slate-400">Örnek kayıt önizlemesi (İlk 8 satır)</p>
+                    </div>
+                </div>
+                <button id="closePreviewModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="overflow-auto flex-1">
+                <table class="w-full text-left border-collapse">
+                    <thead id="modalTableHead" class="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"></thead>
+                    <tbody id="modalTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs"></tbody>
+                </table>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                <span>KonyalimSQL Canlı Veri Önizleme Motoru</span>
+                <button id="queryThisTableBtn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Bu Tabloyu Sorgula</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ER Diyagramı Modalı -->
+    <div id="erDiagramModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-5xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                        <i data-lucide="git-fork" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            Veritabanı Varlık-İlişki (ER) Diyagramı
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-500">3NF İlişkisel Şema</span>
+                        </h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Tablolar arası Primary Key (PK) ve Foreign Key (FK) bağlantıları</p>
+                    </div>
+                </div>
+                <button id="closeErModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Görsel ER Diyagram Alanı -->
+            <div class="p-6 overflow-auto bg-slate-100/80 dark:bg-slate-950 relative">
+                <div class="min-w-[780px] relative py-4">
+                    <!-- SVG Bağlantı Çizgileri -->
+                    <svg class="w-full h-24 overflow-visible pointer-events-none hidden md:block" viewBox="0 0 900 90" preserveAspectRatio="none">
+                        <defs>
+                            <marker id="arrowFk" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                                <path d="M0,0 L0,6 L9,3 z" fill="#6366f1" />
+                            </marker>
+                        </defs>
+                        <!-- Musteriler -> Siparisler -->
+                        <path d="M 160 85 C 160 35, 390 35, 390 85" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrowFk)" />
+                        <rect x="215" y="18" width="120" height="22" rx="6" fill="#1e1b4b" stroke="#6366f1" stroke-width="1" />
+                        <text x="275" y="33" text-anchor="middle" fill="#a5b4fc" font-size="11" font-family="JetBrains Mono" font-weight="bold">1 : N (musteri_id)</text>
+
+                        <!-- Urunler -> Siparisler -->
+                        <path d="M 740 85 C 740 35, 510 35, 510 85" fill="none" stroke="#10b981" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#arrowFk)" />
+                        <rect x="565" y="18" width="115" height="22" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+                        <text x="622" y="33" text-anchor="middle" fill="#6ee7b7" font-size="11" font-family="JetBrains Mono" font-weight="bold">1 : N (urun_id)</text>
+                    </svg>
+
+                    <!-- 3 Tablo Varlık Kartı -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Musteriler Kartı -->
+                        <div class="rounded-xl bg-white dark:bg-slate-900 border-2 border-indigo-500/40 shadow-lg overflow-hidden">
+                            <div class="px-4 py-2.5 bg-indigo-600 text-white flex items-center justify-between">
+                                <span class="font-mono text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="users" class="w-3.5 h-3.5"></i> Musteriler
+                                </span>
+                                <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono">12.480 satır</span>
+                            </div>
+                            <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono">
+                                <div class="px-3.5 py-2 flex justify-between bg-amber-500/10">
+                                    <span class="font-bold text-amber-500">🔑 id</span>
+                                    <span class="text-slate-400">PK • SERIAL</span>
+                                </div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>ad_soyad</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>sehir</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between text-rose-400"><span>email 🔒</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between text-rose-400"><span>telefon 🔒</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>segment</span><span class="text-slate-400">VARCHAR</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Siparisler Kartı (Merkez Köprü Tablo) -->
+                        <div class="rounded-xl bg-white dark:bg-slate-900 border-2 border-violet-500/50 shadow-xl overflow-hidden">
+                            <div class="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-emerald-600 text-white flex items-center justify-between">
+                                <span class="font-mono text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> Siparisler
+                                </span>
+                                <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono">48.920 satır</span>
+                            </div>
+                            <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono">
+                                <div class="px-3.5 py-2 flex justify-between bg-amber-500/10">
+                                    <span class="font-bold text-amber-500">🔑 id</span>
+                                    <span class="text-slate-400">PK • SERIAL</span>
+                                </div>
+                                <div class="px-3.5 py-2 flex justify-between bg-indigo-500/10">
+                                    <span class="font-bold text-indigo-400">🔗 musteri_id</span>
+                                    <span class="text-indigo-400">FK → Musteriler</span>
+                                </div>
+                                <div class="px-3.5 py-2 flex justify-between bg-emerald-500/10">
+                                    <span class="font-bold text-emerald-400">🔗 urun_id</span>
+                                    <span class="text-emerald-400">FK → Urunler</span>
+                                </div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>adet</span><span class="text-slate-400">INTEGER</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>toplam_tutar</span><span class="text-slate-400">DECIMAL</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>durum</span><span class="text-slate-400">VARCHAR</span></div>
+                            </div>
+                        </div>
+
+                        <!-- Urunler Kartı -->
+                        <div class="rounded-xl bg-white dark:bg-slate-900 border-2 border-emerald-500/40 shadow-lg overflow-hidden">
+                            <div class="px-4 py-2.5 bg-emerald-600 text-white flex items-center justify-between">
+                                <span class="font-mono text-xs font-bold flex items-center gap-1.5">
+                                    <i data-lucide="package" class="w-3.5 h-3.5"></i> Urunler
+                                </span>
+                                <span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-mono">1.840 satır</span>
+                            </div>
+                            <div class="divide-y divide-slate-100 dark:divide-slate-800 text-xs font-mono">
+                                <div class="px-3.5 py-2 flex justify-between bg-amber-500/10">
+                                    <span class="font-bold text-amber-500">🔑 id</span>
+                                    <span class="text-slate-400">PK • SERIAL</span>
+                                </div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>urun_adi</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>kategori</span><span class="text-slate-400">VARCHAR</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>fiyat</span><span class="text-slate-400">DECIMAL</span></div>
+                                <div class="px-3.5 py-2 flex justify-between"><span>stok</span><span class="text-slate-400">INTEGER</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <div class="flex items-center gap-4">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Primary Key (PK)</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> Foreign Key (FK)</span>
+                    <span class="flex items-center gap-1 text-rose-400">🔒 KVKK Maskeli Kolon</span>
+                </div>
+                <button id="closeErModalFooterBtn" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium cursor-pointer">Kapat</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Üst Gezinme Çubuğu (Header) -->
+    <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Sol Logo ve Başlık -->
+            <div class="flex items-center gap-3">
+                <div class="relative w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25">
+                    <i data-lucide="database-zap" class="w-5 h-5"></i>
+                    <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900"></span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white">
+                            Konyalim<span class="bg-gradient-to-r from-indigo-500 to-emerald-400 bg-clip-text text-transparent">SQL</span>
+                        </h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                            Enterprise AI v3.0
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Akıllı Veritabanı & Doğal Dil Asistanı</p>
+                </div>
+            </div>
+
+            <!-- Sağ Durum ve Kontroller -->
+            <div class="flex items-center gap-2 sm:gap-2.5">
+                <!-- ROL BAZLI VERİ MASKELEME ANAHTARI (RBAC: Yönetici / Stajyer) -->
+                <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" title="KVKK / RBAC Veri Maskeleme: Stajyer rolünde e-posta ve telefon bilgileri otomatik maskelenir.">
+                    <button id="roleAdminBtn" type="button" onclick="setUserRole('admin')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1">
+                        <i data-lucide="crown" class="w-3 h-3"></i>
+                        <span>Yönetici</span>
+                    </button>
+                    <button id="roleInternBtn" type="button" onclick="setUserRole('intern')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer flex items-center gap-1">
+                        <i data-lucide="eye-off" class="w-3 h-3"></i>
+                        <span>Stajyer</span>
+                    </button>
+                </div>
+
+                <!-- Veritabanı Bağlantı Rozeti -->
+                <div class="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 text-xs">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span class="text-slate-600 dark:text-slate-300 font-medium">PostgreSQL 16 • <code class="text-indigo-600 dark:text-indigo-400 font-semibold">konyalim_db</code></span>
+                </div>
+
+                <!-- Sorgu Geçmişi (History) Dropdown -->
+                <div class="relative">
+                    <button id="historyDropdownBtn" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-xs font-medium transition-colors cursor-pointer">
+                        <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i>
+                        <span class="hidden md:inline">Geçmiş</span>
+                        <span id="historyCountBadge" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">1</span>
+                    </button>
+
+                    <!-- Geçmiş Açılır Menüsü -->
+                    <div id="historyDropdownMenu" class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden">
+                        <div class="px-4 py-3 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-indigo-500"></i>
+                                Çalıştırılan Sorgu Geçmişi
+                            </span>
+                            <button id="clearHistoryBtn" class="text-[11px] text-rose-500 hover:underline cursor-pointer">Temizle</button>
+                        </div>
+                        <div id="historyListContainer" class="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70">
+                            <!-- Dinamik geçmiş öğeleri -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Güvenlik Rozeti -->
+                <div class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-xs font-medium" title="Veritabanı yalnızca okuma yetkisiyle bağlıdır. INSERT, UPDATE, DELETE, DROP, ALTER ve TRUNCATE sorguları engellenmiştir.">
+                    <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                    <span class="hidden sm:inline">Read-Only Kalkanı</span>
+                    <span class="sm:hidden">Read-Only</span>
+                </div>
+
+                <!-- Mobil Şema Aç/Kapa Butonu -->
+                <button id="mobileSchemaBtn" class="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700" title="Veritabanı Şeması">
+                    <i data-lucide="panel-left" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Tema Değiştirici -->
+                <button id="themeToggle" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer" title="Koyu / Açık Tema Değiştir">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-700"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Ana İçerik Düzeni -->
+    <div class="flex-1 max-w-[1600px] w-full mx-auto flex relative">
+
+        <!-- SOL PANEL: Veritabanı Şeması -->
+        <aside id="schemaSidebar" class="fixed inset-y-0 left-0 z-40 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transform -translate-x-full lg:translate-x-0 lg:static lg:block transition-transform duration-200 ease-in-out flex flex-col h-screen lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
+            <!-- Şema Başlığı -->
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-500"></i>
+                        Canlı Veritabanı Şeması
+                    </h2>
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Örnek veriler için göz ikonuna tıklayın</p>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="openErModalBtn" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25 flex items-center gap-1 transition-colors cursor-pointer" title="Tablolar arası ER diyagramını aç">
+                        <i data-lucide="git-fork" class="w-3 h-3"></i>
+                        <span>ER Diyagramı</span>
+                    </button>
+                    <button id="closeSchemaBtn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Şema Arama -->
+            <div class="p-3 border-b border-slate-200 dark:border-slate-800/70">
+                <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input id="schemaSearchInput" type="text" placeholder="Tablo veya kolon ara..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                </div>
+            </div>
+
+            <!-- Tablolar Listesi -->
+            <div id="schemaList" class="flex-1 overflow-y-auto p-3 space-y-3">
+                <!-- JS ile dinamik doldurulacak -->
+            </div>
+
+            <!-- Alt Bilgi Kartı: İlişki Haritası + Güvenlik Logu Özeti -->
+            <div class="p-3 m-3 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 text-xs space-y-2.5">
+                <div>
+                    <div class="flex items-center justify-between text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                        <span>İlişki Haritası (FK)</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-500 dark:text-indigo-400">3 Tablo</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-mono">
+                        • Siparisler.musteri_id → Musteriler.id<br>
+                        • Siparisler.urun_id → Urunler.id
+                    </p>
+                </div>
+
+                <!-- Güvenlik Denetim Logu (Security Audit Log) -->
+                <div class="pt-2 border-t border-slate-200 dark:border-slate-700/80">
+                    <div class="flex items-center justify-between text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                        <span class="flex items-center gap-1">
+                            <i data-lucide="shield" class="w-3 h-3 text-emerald-500"></i>
+                            Güvenlik Denetim Logu
+                        </span>
+                        <span id="securityLogCount" class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 font-mono">0 Engel</span>
+                    </div>
+                    <div id="securityLogList" class="max-h-20 overflow-y-auto space-y-1 text-[10px] text-slate-500 dark:text-slate-400">
+                        <p class="italic text-slate-400">Henüz engellenen tehlikeli komut yok.</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobil Arka Plan Karartma -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+        <!-- ORTA & ANA ÇALIŞMA ALANI -->
+        <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+
+            <!-- KIRMIZI GÜVENLİK UYARI BANNER'I (Tehlikeli SQL engellendiğinde görünür) -->
+            <div id="securityAlertBanner" class="hidden rounded-2xl bg-rose-600/15 border-2 border-rose-500/60 p-4 sm:p-5 shadow-lg shadow-rose-950/20 animate-pulse">
+                <div class="flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                        <i data-lucide="shield-ban" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-rose-600 dark:text-rose-400">
+                                KonyalimSQL Güvenlik Kalkanı: Yazma / Silme İşlemi Engellendi!
+                            </h3>
+                            <button id="dismissSecurityBannerBtn" class="text-rose-400 hover:text-rose-200 p-1 cursor-pointer">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <p id="securityAlertMessage" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 mt-1 leading-relaxed">
+                            Tespit edilen yasaklı SQL komutu güvenlik politikası gereği durduruldu ve denetim günlüğüne kaydedildi.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1. DOĞAL DİL SORGU GİRİŞ KARTI -->
+            <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <label for="nlQueryInput" class="text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            </span>
+                            KonyalimSQL'e Türkçe Soru Sorun
+                        </label>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">Motor: <strong class="text-slate-600 dark:text-slate-300">KonyalimSQL-NLP v3 (Schema-Aware Engine)</strong></span>
+                    </div>
+
+                    <!-- Metin Kutusu ve Gönder Butonu -->
+                    <div class="relative flex flex-col sm:flex-row gap-3">
+                        <div class="relative flex-1">
+                            <textarea id="nlQueryInput" rows="2" placeholder="Örn: İstanbul ve Konya'daki müşterilerin toplam sipariş tutarı..." class="w-full rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 px-4 py-3 text-sm sm:text-base text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-none transition-all"></textarea>
+                            <button id="clearInputBtn" class="hidden absolute right-3 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Temizle">
+                                <i data-lucide="x-circle" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <button id="askSqlBtn" class="sm:w-44 rounded-xl bg-gradient-to-r from-indigo-600 via-violet-600 to-indigo-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] text-white font-semibold text-sm px-5 py-3.5 shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0">
+                            <i data-lucide="wand-2" class="w-4 h-4"></i>
+                            <span>SQL Üret & Çalıştır</span>
+                        </button>
+                    </div>
+
+                    <!-- Hazır Örnek Soru Çipleri -->
+                    <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800/80">
+                        <div class="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+                            <span>Hazır Türkçe Senaryolar (Tek tıkla çalıştır):</span>
+                        </div>
+                        <div id="presetChips" class="flex flex-wrap gap-2">
+                            <!-- JS ile doldurulacak -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. ÜRETİLEN SQL VE GÜVENLİK KONTROL KUTUSU -->
+            <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Üst Kontrol Çubuğu -->
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-50/80 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                        </div>
+                        <span class="text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 ml-1">konyalim_query.sql</span>
+                        <span id="guardrailStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                            <span>AST Doğrulandı (Salt Okunur)</span>
+                        </span>
+                    </div>
+
+                    <!-- Aksiyon Butonları -->
+                    <div class="flex items-center gap-2">
+                        <button id="toggleEditSqlBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span id="editSqlBtnText">Sorguyu Düzenle</span>
+                        </button>
+                        <button id="runEditedSqlBtn" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            <span>Çalıştır</span>
+                        </button>
+                        <button id="copySqlBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <span>SQL'i Kopyala</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Yükleme / AI Düşünme Durumu -->
+                <div id="aiThinkingBar" class="hidden px-6 py-3 bg-indigo-500/10 border-b border-indigo-500/20 flex items-center gap-3 text-xs text-indigo-600 dark:text-indigo-300">
+                    <div class="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                    <span id="aiThinkingText" class="font-medium">KonyalimSQL şema tablolarını analiz ediyor...</span>
+                </div>
+
+                <!-- SQL Kod Görüntüleme / Düzenleme Alanı -->
+                <div class="relative bg-slate-950 text-slate-100 p-4 sm:p-5 font-mono text-xs sm:text-sm overflow-x-auto">
+                    <!-- Sözdizimi Vurgulu Önizleme -->
+                    <pre id="sqlHighlightedView" class="leading-relaxed whitespace-pre-wrap break-words"></pre>
+                    <!-- Düzenlenebilir Textarea -->
+                    <textarea id="sqlRawEditor" rows="7" spellcheck="false" class="hidden w-full bg-slate-900 text-emerald-300 font-mono text-xs sm:text-sm p-3 rounded-xl border border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"></textarea>
+                </div>
+
+                <!-- AI TÜRKÇE SQL AÇIKLAYICI KARTI (Açılır / Kapanır) -->
+                <div class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95">
+                    <button id="toggleExplainerBtn" type="button" class="w-full px-4 sm:px-6 py-3 flex items-center justify-between text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-md bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
+                                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                            </span>
+                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">AI Sorgu Açıklaması (Türkçe Adım Adım Analiz)</span>
+                        </div>
+                        <i id="explainerChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform duration-200"></i>
+                    </button>
+                    <div id="queryExplanationPanel" class="px-4 sm:px-6 pb-4 pt-1 text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                        <p id="queryExplanationText" class="leading-relaxed text-slate-700 dark:text-slate-200 font-medium">Hazır örneklerden birini seçin veya yukarıya Türkçe sorunuzu yazın.</p>
+                        <ul id="queryExplanationBullets" class="space-y-1.5 pl-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <!-- Dinamik Türkçe madde işaretleri -->
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. SONUÇ TABLOSU, GRAFİK GÖRÜNÜMÜ VE DIŞA AKTARMA ALANI -->
+            <section class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Sonuç Üst Bilgisi, Görünüm Sekmeleri ve Arama -->
+                <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- Tablo / Grafik Görünüm Sekmeleri -->
+                        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            <button id="viewTabTableBtn" type="button" onclick="switchResultView('table')" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="table-2" class="w-3.5 h-3.5"></i>
+                                <span>Tablo</span>
+                            </button>
+                            <button id="viewTabChartBtn" type="button" onclick="switchResultView('chart')" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                                <span>Grafik</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs">
+                            <span id="rowCountBadge" class="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold">
+                                0 satır
+                            </span>
+                            <span id="execTimeBadge" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                                0.00 sn
+                            </span>
+                            <span id="rbacActiveBadge" class="hidden items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-semibold">
+                                <i data-lucide="eye-off" class="w-3 h-3"></i>
+                                <span>KVKK Maskeleme Aktif</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Tablo İçi Arama + CSV/JSON İndirme -->
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <div class="relative flex-1 sm:w-56">
+                            <i data-lucide="filter" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input id="tableFilterInput" type="text" placeholder="Sonuçlarda ara..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                        </div>
+                        <button id="exportCsvBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            <span>CSV</span>
+                        </button>
+                        <button id="exportJsonBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="file-json" class="w-3.5 h-3.5 text-amber-500"></i>
+                            <span>JSON</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- GÖRÜNÜM 1: Veri Tablosu Kapsayıcısı -->
+                <div id="tableViewContainer" class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead id="resultsTableHead" class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <!-- Dinamik başlıklar -->
+                        </thead>
+                        <tbody id="resultsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/70 text-xs sm:text-sm">
+                            <!-- Dinamik satırlar -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- GÖRÜNÜM 2: Otomatik Grafik (Chart.js) Kapsayıcısı -->
+                <div id="chartViewContainer" class="hidden p-5 sm:p-6">
+                    <!-- Grafik Kontrol Çubuğu -->
+                    <div id="chartControlsBar" class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+                        <div>
+                            <h4 id="chartTitleText" class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">Otomatik Veri Görselleştirme</h4>
+                            <p id="chartSubtitleText" class="text-[11px] text-slate-500 dark:text-slate-400">Sorgu sonucundaki kategorik ve sayısal kolonlar otomatik eşleştirildi.</p>
+                        </div>
+                        <div class="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            <button id="chartTypeBarBtn" type="button" onclick="setChartType('bar')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+                                <span>Çubuk (Bar)</span>
+                            </button>
+                            <button id="chartTypeDoughnutBtn" type="button" onclick="setChartType('doughnut')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="pie-chart" class="w-3.5 h-3.5"></i>
+                                <span>Pasta (Doughnut)</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Grafik Canvas -->
+                    <div id="chartCanvasWrapper" class="relative h-72 sm:h-80 w-full">
+                        <canvas id="resultsChartCanvas"></canvas>
+                    </div>
+
+                    <!-- Sayısal Veri Yoksa Gösterilecek Boş Durum -->
+                    <div id="chartEmptyState" class="hidden py-12 text-center space-y-2">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center">
+                            <i data-lucide="bar-chart-off" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Grafik Oluşturulamadı</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">Bu sorgu sonucunda görselleştirilebilecek sayısal bir metrik (tutar, adet, fiyat vb.) bulunamadı.</p>
+                    </div>
+                </div>
+
+                <!-- Tablo Alt Bilgi -->
+                <div class="px-4 sm:px-6 py-3 bg-slate-50/60 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>KonyalimSQL © 2026 • Kolon başlıklarına tıklayarak sıralayabilirsiniz.</span>
+                    <span>Maksimum kayıt sınırı: <strong class="text-slate-700 dark:text-slate-300">LIMIT 100</strong> (Read-Only Koruması)</span>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        /**
+         * 1. İSTEMCİ İÇİ VERİTABANI TABLOLARI VE ÖRNEK VERİLER (Mini Veritabanı Motoru)
+         */
+        const MOCK_DB = {
+            Musteriler: [
+                { id: 101, ad_soyad: "Ahmet Yılmaz", sehir: "Konya", email: "ahmet.yilmaz@gmail.com", telefon: "0532 412 88 42", kayit_tarihi: "2023-03-14", segment: "VIP" },
+                { id: 102, ad_soyad: "Zeynep Kaya", sehir: "İstanbul", email: "zeynep.kaya@hotmail.com", telefon: "0541 890 14 75", kayit_tarihi: "2023-05-22", segment: "VIP" },
+                { id: 103, ad_soyad: "Mehmet Demir", sehir: "Konya", email: "mehmet.demir@konyalim.com", telefon: "0505 332 19 04", kayit_tarihi: "2023-08-09", segment: "Standart" },
+                { id: 104, ad_soyad: "Elif Şahin", sehir: "İstanbul", email: "elif.sahin@outlook.com", telefon: "0533 761 50 18", kayit_tarihi: "2024-01-17", segment: "VIP" },
+                { id: 105, ad_soyad: "Caner Özkan", sehir: "Ankara", email: "caner.ozkan@gmail.com", telefon: "0554 219 63 91", kayit_tarihi: "2024-02-28", segment: "Standart" },
+                { id: 106, ad_soyad: "Fatma Arslan", sehir: "Konya", email: "fatma.arslan@gmail.com", telefon: "0536 945 27 33", kayit_tarihi: "2024-06-11", segment: "VIP" },
+                { id: 107, ad_soyad: "Burak Çelik", sehir: "İzmir", email: "burak.celik@yahoo.com", telefon: "0542 618 40 29", kayit_tarihi: "2024-09-03", segment: "Yeni" },
+                { id: 108, ad_soyad: "Selin Aydın", sehir: "İstanbul", email: "selin.aydin@gmail.com", telefon: "0530 115 72 64", kayit_tarihi: "2025-01-12", segment: "Standart" }
+            ],
+            Urunler: [
+                { id: 201, urun_adi: "UltraBook Pro 16 inç M3", kategori: "Elektronik", fiyat: 64999.00, stok: 14 },
+                { id: 202, urun_adi: "Kablosuz ANC Kulaklık Pro", kategori: "Elektronik", fiyat: 6499.00, stok: 4 },
+                { id: 203, urun_adi: "Tam Otomatik Espresso Makinesi", kategori: "Ev & Yaşam", fiyat: 28750.00, stok: 9 },
+                { id: 204, urun_adi: "Mekanik RGB Oyuncu Klavyesi", kategori: "Elektronik", fiyat: 2850.00, stok: 3 },
+                { id: 205, urun_adi: "Ergonomik Çalışma Koltuğu", kategori: "Ev & Yaşam", fiyat: 7250.00, stok: 18 },
+                { id: 206, urun_adi: "4K OLED Akıllı TV 65 inç", kategori: "Elektronik", fiyat: 42500.00, stok: 7 },
+                { id: 207, urun_adi: "Su Geçirmez Outdoor Mont", kategori: "Giyim & Spor", fiyat: 3420.00, stok: 25 },
+                { id: 208, urun_adi: "Robot Süpürge İstasyonlu", kategori: "Ev & Yaşam", fiyat: 19990.00, stok: 12 }
+            ],
+            Siparisler: [
+                { id: 5001, musteri_id: 101, urun_id: 201, adet: 1, toplam_tutar: 64999.00, siparis_tarihi: "2026-11-04", durum: "Teslim Edildi" },
+                { id: 5002, musteri_id: 102, urun_id: 206, adet: 1, toplam_tutar: 42500.00, siparis_tarihi: "2026-11-12", durum: "Teslim Edildi" },
+                { id: 5003, musteri_id: 106, urun_id: 203, adet: 2, toplam_tutar: 57500.00, siparis_tarihi: "2026-11-19", durum: "Teslim Edildi" },
+                { id: 5004, musteri_id: 104, urun_id: 208, adet: 1, toplam_tutar: 19990.00, siparis_tarihi: "2026-11-25", durum: "Teslim Edildi" },
+                { id: 5005, musteri_id: 103, urun_id: 202, adet: 3, toplam_tutar: 19497.00, siparis_tarihi: "2026-12-01", durum: "Teslim Edildi" },
+                { id: 5006, musteri_id: 105, urun_id: 204, adet: 2, toplam_tutar: 5700.00, siparis_tarihi: "2026-12-03", durum: "İptal" },
+                { id: 5007, musteri_id: 108, urun_id: 205, adet: 2, toplam_tutar: 14500.00, siparis_tarihi: "2026-12-05", durum: "Hazırlanıyor" },
+                { id: 5008, musteri_id: 107, urun_id: 207, adet: 1, toplam_tutar: 3420.00, siparis_tarihi: "2026-12-07", durum: "İptal" }
+            ]
+        };
+
+        /**
+         * 2. VERİTABANI ŞEMA TANIMLARI (Sol Panel)
+         */
+        const DB_SCHEMA = [
+            {
+                tableName: "Musteriler",
+                description: "Kayıtlı müşteri bilgileri, iletişim ve segment dağılımı",
+                rowCount: "12.480 kayıt",
+                columns: [
+                    { name: "id", type: "SERIAL", key: "PK", desc: "Benzersiz müşteri numarası" },
+                    { name: "ad_soyad", type: "VARCHAR(100)", key: "", desc: "Müşteri adı ve soyadı" },
+                    { name: "sehir", type: "VARCHAR(50)", key: "", desc: "Şehir bilgisi (Konya, İstanbul, Ankara...)" },
+                    { name: "email", type: "VARCHAR(120)", key: "", desc: "E-posta adresi (KVKK Korumalı)" },
+                    { name: "telefon", type: "VARCHAR(20)", key: "", desc: "Cep telefonu (KVKK Korumalı)" },
+                    { name: "kayit_tarihi", type: "DATE", key: "", desc: "Sisteme kayıt tarihi" },
+                    { name: "segment", type: "VARCHAR(20)", key: "", desc: "VIP, Standart, Yeni" }
+                ]
+            },
+            {
+                tableName: "Siparisler",
+                description: "Müşteri sipariş hareketleri ve tutar detayları",
+                rowCount: "48.920 kayıt",
+                columns: [
+                    { name: "id", type: "SERIAL", key: "PK", desc: "Sipariş takip numarası" },
+                    { name: "musteri_id", type: "INTEGER", key: "FK", desc: "Musteriler.id referansı" },
+                    { name: "urun_id", type: "INTEGER", key: "FK", desc: "Urunler.id referansı" },
+                    { name: "adet", type: "INTEGER", key: "", desc: "Sipariş edilen ürün adedi" },
+                    { name: "toplam_tutar", type: "DECIMAL(10,2)", key: "", desc: "Toplam sipariş tutarı (₺)" },
+                    { name: "siparis_tarihi", type: "DATE", key: "", desc: "Sipariş tarihi" },
+                    { name: "durum", type: "VARCHAR(30)", key: "", desc: "Teslim Edildi, Hazırlanıyor, İptal" }
+                ]
+            },
+            {
+                tableName: "Urunler",
+                description: "Ürün kataloğu, birim fiyatlar ve depo stokları",
+                rowCount: "1.840 kayıt",
+                columns: [
+                    { name: "id", type: "SERIAL", key: "PK", desc: "Ürün SKU kimliği" },
+                    { name: "urun_adi", type: "VARCHAR(150)", key: "", desc: "Ürün adı" },
+                    { name: "kategori", type: "VARCHAR(60)", key: "", desc: "Elektronik, Ev & Yaşam, Giyim & Spor" },
+                    { name: "fiyat", type: "DECIMAL(10,2)", key: "", desc: "Birim satış fiyatı (₺)" },
+                    { name: "stok", type: "INTEGER", key: "", desc: "Mevcut depo stok adedi" }
+                ]
+            }
+        ];
+
+        function formatTL(num) {
+            return Number(num).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+        }
+
+        /**
+         * 3. HAZIR TÜRKÇE SORU ÇİPLERİ (Mock DB'den canlı hesaplanan sonuçlarla)
+         */
+        const PRESET_QUERIES = [
+            {
+                id: "konya_istanbul_orders",
+                label: "İstanbul ve Konya'daki müşterilerin toplam sipariş tutarı",
+                question: "İstanbul ve Konya'daki müşterilerin toplam sipariş tutarı nedir?",
+                explanation: "Musteriler ve Siparisler tabloları musteri_id üzerinden birleştirildi; sehir IN ('İstanbul', 'Konya') filtresi uygulanarak müşteri bazında toplam harcamalar hesaplandı.",
+                bullets: [
+                    "🔗 JOIN: Musteriler (m) ve Siparisler (s) tabloları m.id = s.musteri_id anahtarı ile eşleştirildi.",
+                    "🔍 FİLTRE: Yalnızca 'İstanbul' ve 'Konya' şehirlerindeki müşterilerin iptal edilmemiş siparişleri seçildi.",
+                    "📊 GRUPLAMA & SIRALAMA: Müşteri bazında sipariş adedi ve toplam ciro toplanarak en yüksek harcamadan aşağıya sıralandı."
+                ],
+                execTime: "0.038 sn",
+                sql: `SELECT 
+    m.sehir,
+    m.ad_soyad AS musteri_adi,
+    m.email,
+    m.telefon,
+    m.segment,
+    COUNT(s.id) AS siparis_adedi,
+    SUM(s.toplam_tutar) AS toplam_siparis_tutari
+FROM Musteriler m
+INNER JOIN Siparisler s ON m.id = s.musteri_id
+WHERE m.sehir IN ('İstanbul', 'Konya')
+  AND s.durum != 'İptal'
+GROUP BY m.sehir, m.ad_soyad, m.email, m.telefon, m.segment
+ORDER BY toplam_siparis_tutari DESC
+LIMIT 100;`,
+                data: [
+                    { sehir: "Konya", musteri_adi: "Ahmet Yılmaz", email: "ahmet.yilmaz@gmail.com", telefon: "0532 412 88 42", segment: "VIP", siparis_adedi: 12, toplam_siparis_tutari: formatTL(148500) },
+                    { sehir: "Konya", musteri_adi: "Fatma Arslan", email: "fatma.arslan@gmail.com", telefon: "0536 945 27 33", segment: "VIP", siparis_adedi: 9, toplam_siparis_tutari: formatTL(114200) },
+                    { sehir: "İstanbul", musteri_adi: "Zeynep Kaya", email: "zeynep.kaya@hotmail.com", telefon: "0541 890 14 75", segment: "VIP", siparis_adedi: 11, toplam_siparis_tutari: formatTL(109850) },
+                    { sehir: "İstanbul", musteri_adi: "Elif Şahin", email: "elif.sahin@outlook.com", telefon: "0533 761 50 18", segment: "VIP", siparis_adedi: 8, toplam_siparis_tutari: formatTL(76400) },
+                    { sehir: "Konya", musteri_adi: "Mehmet Demir", email: "mehmet.demir@konyalim.com", telefon: "0505 332 19 04", segment: "Standart", siparis_adedi: 6, toplam_siparis_tutari: formatTL(42900) },
+                    { sehir: "İstanbul", musteri_adi: "Selin Aydın", email: "selin.aydin@gmail.com", telefon: "0530 115 72 64", segment: "Standart", siparis_adedi: 4, toplam_siparis_tutari: formatTL(28500) }
+                ]
+            },
+            {
+                id: "top_selling_products",
+                label: "En çok satan 5 ürün ve stok durumu",
+                question: "En çok satan 5 ürün ve güncel stok durumunu getir",
+                explanation: "Urunler ve Siparisler tabloları urun_id üzerinden birleştirilerek toplam satış adedi, ciro ve depodaki kalan stok bilgisi listelendi.",
+                bullets: [
+                    "🔗 JOIN: Urunler (u) tablosu Siparisler (s) ile LEFT JOIN yapılarak satışı olmayan ürünler de korundu.",
+                    "🔍 FİLTRE: İptal edilen siparişler satış adedi hesabının dışında tutuldu.",
+                    "📊 GRUPLAMA & SIRALAMA: Toplam satış adedine göre azalan sırada ilk 5 ürün (LIMIT 5) getirildi."
+                ],
+                execTime: "0.031 sn",
+                sql: `SELECT 
+    u.id AS urun_id,
+    u.urun_adi,
+    u.kategori,
+    u.fiyat AS birim_fiyat,
+    COALESCE(SUM(s.adet), 0) AS toplam_satis_adedi,
+    u.stok AS kalan_stok
+FROM Urunler u
+LEFT JOIN Siparisler s ON u.id = s.urun_id AND s.durum != 'İptal'
+GROUP BY u.id, u.urun_adi, u.kategori, u.fiyat, u.stok
+ORDER BY toplam_satis_adedi DESC, u.fiyat DESC
+LIMIT 5;`,
+                data: [
+                    { urun_id: 202, urun_adi: "Kablosuz ANC Kulaklık Pro", kategori: "Elektronik", birim_fiyat: formatTL(6499), toplam_satis_adedi: 148, kalan_stok: 4 },
+                    { urun_id: 203, urun_adi: "Tam Otomatik Espresso Makinesi", kategori: "Ev & Yaşam", birim_fiyat: formatTL(28750), toplam_satis_adedi: 94, kalan_stok: 9 },
+                    { urun_id: 205, urun_adi: "Ergonomik Çalışma Koltuğu", kategori: "Ev & Yaşam", birim_fiyat: formatTL(7250), toplam_satis_adedi: 86, kalan_stok: 18 },
+                    { urun_id: 201, urun_adi: "UltraBook Pro 16 inç M3", kategori: "Elektronik", birim_fiyat: formatTL(64999), toplam_satis_adedi: 62, kalan_stok: 14 },
+                    { urun_id: 206, urun_adi: "4K OLED Akıllı TV 65 inç", kategori: "Elektronik", birim_fiyat: formatTL(42500), toplam_satis_adedi: 51, kalan_stok: 7 }
+                ]
+            },
+            {
+                id: "cancelled_orders",
+                label: "İptal edilen siparişlerin müşteri listesi",
+                question: "İptal edilen siparişlerin müşteri ve ürün detay listesini getir",
+                explanation: "Siparisler tablosunda durum = 'İptal' filtresi uygulanarak ilgili müşteri adı, iletişim bilgileri, şehir ve iptal tutarı getirildi.",
+                bullets: [
+                    "🔗 JOIN: Siparisler tablosu hem Musteriler hem de Urunler tabloları ile ilişkilendirildi.",
+                    "🔍 FİLTRE: WHERE s.durum = 'İptal' koşulu ile yalnızca iptal kayıtları süzüldü.",
+                    "📊 SIRALAMA: En güncel iptal tarihinden geriye doğru sıralandı."
+                ],
+                execTime: "0.022 sn",
+                sql: `SELECT 
+    s.id AS siparis_id,
+    m.ad_soyad AS musteri_adi,
+    m.email,
+    m.telefon,
+    m.sehir,
+    u.urun_adi,
+    s.toplam_tutar AS iptal_tutari,
+    s.durum
+FROM Siparisler s
+INNER JOIN Musteriler m ON s.musteri_id = m.id
+INNER JOIN Urunler u ON s.urun_id = u.id
+WHERE s.durum = 'İptal'
+ORDER BY s.siparis_tarihi DESC
+LIMIT 100;`,
+                data: [
+                    { siparis_id: 5008, musteri_adi: "Burak Çelik", email: "burak.celik@yahoo.com", telefon: "0542 618 40 29", sehir: "İzmir", urun_adi: "Su Geçirmez Outdoor Mont", iptal_tutari: formatTL(3420), durum: "İptal" },
+                    { siparis_id: 5006, musteri_adi: "Caner Özkan", email: "caner.ozkan@gmail.com", telefon: "0554 219 63 91", sehir: "Ankara", urun_adi: "Mekanik RGB Oyuncu Klavyesi", iptal_tutari: formatTL(5700), durum: "İptal" },
+                    { siparis_id: 4984, musteri_adi: "Selin Aydın", email: "selin.aydin@gmail.com", telefon: "0530 115 72 64", sehir: "İstanbul", urun_adi: "Robot Süpürge İstasyonlu", iptal_tutari: formatTL(19990), durum: "İptal" }
+                ]
+            },
+            {
+                id: "monthly_revenue",
+                label: "Aylık ciro dağılımı",
+                question: "Aylık ciro dağılımını ve sipariş ortalamasını kategori bazında göster",
+                explanation: "Teslim edilen siparişlerin aylık dönemlere göre toplam ciro, sipariş sayısı ve ortalama sepet tutarı hesaplandı.",
+                bullets: [
+                    "🔗 JOIN: Siparisler (s) ve Urunler (u) tabloları urun_id üzerinden birleştirildi.",
+                    "🔍 FİLTRE: Yalnızca teslimatı tamamlanan (durum = 'Teslim Edildi') siparişler analize dahil edildi.",
+                    "📊 GRUPLAMA: Yıl-Ay dönemi ve ürün kategorisi kırılımında toplam ciro (SUM) ve ortalama sepet (AVG) hesaplandı."
+                ],
+                execTime: "0.045 sn",
+                sql: `SELECT 
+    TO_CHAR(s.siparis_tarihi, 'YYYY-MM') AS donem,
+    u.kategori,
+    COUNT(s.id) AS siparis_sayisi,
+    SUM(s.toplam_tutar) AS aylik_ciro,
+    ROUND(AVG(s.toplam_tutar), 2) AS ortalama_sepet
+FROM Siparisler s
+INNER JOIN Urunler u ON s.urun_id = u.id
+WHERE s.durum = 'Teslim Edildi'
+GROUP BY TO_CHAR(s.siparis_tarihi, 'YYYY-MM'), u.kategori
+ORDER BY donem DESC, aylik_ciro DESC
+LIMIT 100;`,
+                data: [
+                    { donem: "2026-12", kategori: "Elektronik", siparis_sayisi: 184, aylik_ciro: formatTL(1420500), ortalama_sepet: formatTL(7720.11) },
+                    { donem: "2026-12", kategori: "Ev & Yaşam", siparis_sayisi: 142, aylik_ciro: formatTL(684900), ortalama_sepet: formatTL(4823.24) },
+                    { donem: "2026-11", kategori: "Elektronik", siparis_sayisi: 219, aylik_ciro: formatTL(1695000), ortalama_sepet: formatTL(7739.73) },
+                    { donem: "2026-11", kategori: "Ev & Yaşam", siparis_sayisi: 165, aylik_ciro: formatTL(792400), ortalama_sepet: formatTL(4802.42) },
+                    { donem: "2026-11", kategori: "Giyim & Spor", siparis_sayisi: 240, aylik_ciro: formatTL(412800), ortalama_sepet: formatTL(1720.00) }
+                ]
+            }
+        ];
+
+        /**
+         * Uygulama Durumu (State)
+         */
+        let currentQueryResult = PRESET_QUERIES[0];
+        let queryHistory = [];
+        let securityLogs = [];
+        let isEditingSql = false;
+        let sortState = { column: null, asc: true };
+        let tableFilterText = "";
+        let activeModalTable = null;
+        let userRole = 'admin'; // 'admin' (Yönetici) veya 'intern' (Stajyer - KVKK Maskeli)
+        let activeResultView = 'table'; // 'table' veya 'chart'
+        let currentChartType = 'bar'; // 'bar' veya 'doughnut'
+        let resultsChartInstance = null;
+        let isExplainerOpen = true;
+
+        /**
+         * ROL BAZLI VERİ MASKELEME YARDIMCISI (RBAC / KVKK)
+         */
+        function maskSensitiveValue(colName, rawValue) {
+            if (userRole !== 'intern' || rawValue === null || rawValue === undefined) return rawValue;
+            const col = colName.toLowerCase();
+            const val = String(rawValue);
+
+            if (col.includes('email') || col.includes('eposta')) {
+                const parts = val.split('@');
+                if (parts.length === 2) {
+                    const prefix = parts[0].slice(0, 2);
+                    return `${prefix}***@${parts[1]}`;
+                }
+                return '***@***.com';
+            }
+
+            if (col.includes('telefon') || col.includes('tel')) {
+                const digits = val.replace(/\s+/g, '');
+                if (digits.length >= 6) {
+                    return `${digits.slice(0, 4)} *** ** ${digits.slice(-2)}`;
+                }
+                return '05** *** ** **';
+            }
+
+            return rawValue;
+        }
+
+        window.setUserRole = function(role) {
+            userRole = role;
+            const adminBtn = document.getElementById('roleAdminBtn');
+            const internBtn = document.getElementById('roleInternBtn');
+            const rbacBadge = document.getElementById('rbacActiveBadge');
+
+            if (role === 'admin') {
+                adminBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-600 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1";
+                internBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer flex items-center gap-1";
+                rbacBadge.classList.add('hidden');
+                rbacBadge.classList.remove('inline-flex');
+                showToast("Rol: Yönetici — Tam veri erişimi aktif.");
+            } else {
+                internBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-amber-600 text-white shadow-xs transition-all cursor-pointer flex items-center gap-1";
+                adminBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer flex items-center gap-1";
+                rbacBadge.classList.remove('hidden');
+                rbacBadge.classList.add('inline-flex');
+                showToast("Rol: Stajyer — KVKK gereği kişisel veriler (e-posta, telefon) maskelendi.", "warning");
+            }
+
+            // Tablo ve açık modal varsa anlık yenile
+            renderResultsTable(currentQueryResult.data, currentQueryResult.execTime);
+            if (activeModalTable && !document.getElementById('tablePreviewModal').classList.contains('hidden')) {
+                openTablePreviewModal(activeModalTable);
+            }
+            lucide.createIcons();
+        };
+
+        /**
+         * DOM Referansları
+         */
+        const schemaListEl = document.getElementById('schemaList');
+        const schemaSearchInput = document.getElementById('schemaSearchInput');
+        const presetChipsEl = document.getElementById('presetChips');
+        const nlQueryInput = document.getElementById('nlQueryInput');
+        const clearInputBtn = document.getElementById('clearInputBtn');
+        const askSqlBtn = document.getElementById('askSqlBtn');
+        const aiThinkingBar = document.getElementById('aiThinkingBar');
+        const aiThinkingText = document.getElementById('aiThinkingText');
+        const sqlHighlightedView = document.getElementById('sqlHighlightedView');
+        const sqlRawEditor = document.getElementById('sqlRawEditor');
+        const toggleEditSqlBtn = document.getElementById('toggleEditSqlBtn');
+        const editSqlBtnText = document.getElementById('editSqlBtnText');
+        const runEditedSqlBtn = document.getElementById('runEditedSqlBtn');
+        const copySqlBtn = document.getElementById('copySqlBtn');
+        const queryExplanationText = document.getElementById('queryExplanationText');
+        const queryExplanationBullets = document.getElementById('queryExplanationBullets');
+        const resultsTableHead = document.getElementById('resultsTableHead');
+        const resultsTableBody = document.getElementById('resultsTableBody');
+        const rowCountBadge = document.getElementById('rowCountBadge');
+        const execTimeBadge = document.getElementById('execTimeBadge');
+        const guardrailStatusBadge = document.getElementById('guardrailStatusBadge');
+        const tableFilterInput = document.getElementById('tableFilterInput');
+
+        /**
+         * Toast Bildirim Gösterici
+         */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-600 text-white border-rose-500'
+                : type === 'warning'
+                ? 'bg-amber-600 text-white border-amber-500'
+                : 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700';
+
+            const iconName = type === 'error' ? 'shield-alert' : type === 'warning' ? 'alert-triangle' : 'check-circle-2';
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors}`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        /**
+         * 4. SOL PANEL: Şema Ağacını Render Etme ve Tablo Önizleme Modalı
+         */
+        function renderSchema(filterText = '') {
+            const q = filterText.trim().toLowerCase();
+            schemaListEl.innerHTML = '';
+
+            DB_SCHEMA.forEach((table, idx) => {
+                const tableMatches = table.tableName.toLowerCase().includes(q);
+                const matchingCols = table.columns.filter(c =>
+                    c.name.toLowerCase().includes(q) || c.type.toLowerCase().includes(q)
+                );
+
+                if (q && !tableMatches && matchingCols.length === 0) return;
+
+                const colsToShow = (q && !tableMatches) ? matchingCols : table.columns;
+
+                const card = document.createElement('div');
+                card.className = 'rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 overflow-hidden';
+
+                const headerId = `table-cols-${idx}`;
+                card.innerHTML = `
+                    <div class="px-3 py-2.5 flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors">
+                        <button type="button" onclick="toggleTableAccordion('${headerId}', this)" class="flex items-center gap-2 text-left flex-1 cursor-pointer">
+                            <i data-lucide="table" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">${table.tableName}</span>
+                            <span class="text-[10px] text-slate-400">(${table.columns.length})</span>
+                        </button>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="openTablePreviewModal('${table.tableName}')" title="${table.tableName} örnek verilerini görüntüle" class="p-1 rounded-md text-slate-400 hover:text-indigo-500 hover:bg-indigo-500/10 transition-colors cursor-pointer">
+                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="toggleTableAccordion('${headerId}', this)" class="p-1 text-slate-400 cursor-pointer">
+                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="${headerId}" class="border-t border-slate-200/80 dark:border-slate-800 divide-y divide-slate-200/50 dark:divide-slate-800/60">
+                        ${colsToShow.map(col => `
+                            <div onclick="insertColumnToPrompt('${table.tableName}.${col.name}')" title="${col.desc} — Sorgu kutusuna eklemek için tıkla" class="px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-indigo-500/10 cursor-pointer group transition-colors">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    ${col.key === 'PK' ? '<span class="px-1 rounded text-[9px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400">PK</span>' : ''}
+                                    ${col.key === 'FK' ? '<span class="px-1 rounded text-[9px] font-bold bg-sky-500/20 text-sky-600 dark:text-sky-400">FK</span>' : ''}
+                                    ${!col.key ? '<span class="w-3.5 inline-block"></span>' : ''}
+                                    <span class="font-mono text-[11px] text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">${col.name}</span>
+                                </div>
+                                <span class="font-mono text-[10px] text-slate-400 dark:text-slate-500 shrink-0">${col.type}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                schemaListEl.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        window.toggleTableAccordion = function(id, btn) {
+            const el = document.getElementById(id);
+            const parent = btn.closest('div');
+            const icon = parent.querySelector('[data-lucide="chevron-down"]');
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                if (icon) icon.style.transform = 'rotate(0deg)';
+            } else {
+                el.classList.add('hidden');
+                if (icon) icon.style.transform = 'rotate(-90deg)';
+            }
+        };
+
+        window.insertColumnToPrompt = function(colRef) {
+            const current = nlQueryInput.value.trim();
+            nlQueryInput.value = current ? `${current} (${colRef})` : `${colRef} alanına göre analiz yap`;
+            nlQueryInput.focus();
+            updateClearButton();
+            showToast(`"${colRef}" sorgu alanına eklendi.`);
+        };
+
+        // Tablo Önizleme Modalı Fonksiyonları
+        window.openTablePreviewModal = function(tableName) {
+            const rows = MOCK_DB[tableName];
+            const schemaInfo = DB_SCHEMA.find(t => t.tableName === tableName);
+            if (!rows || !rows.length) return;
+
+            activeModalTable = tableName;
+            document.getElementById('modalTableName').textContent = `${tableName} — Canlı Tablo Önizlemesi`;
+            document.getElementById('modalTableDesc').textContent = schemaInfo ? `${schemaInfo.description} (${schemaInfo.rowCount})` : '';
+
+            const cols = Object.keys(rows[0]);
+            document.getElementById('modalTableHead').innerHTML = `
+                <tr>${cols.map(c => `<th class="px-4 py-2.5 font-mono">${c}</th>`).join('')}</tr>
+            `;
+            document.getElementById('modalTableBody').innerHTML = rows.map(r => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    ${cols.map(c => {
+                        let val = r[c];
+                        if (c === 'fiyat' || c === 'toplam_tutar') val = formatTL(val);
+                        val = maskSensitiveValue(c, val);
+                        const isMasked = userRole === 'intern' && (c === 'email' || c === 'telefon');
+                        return `<td class="px-4 py-2.5 font-mono whitespace-nowrap ${isMasked ? 'text-amber-500 font-semibold' : 'text-slate-700 dark:text-slate-300'}">${val}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+
+            const modal = document.getElementById('tablePreviewModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        function closeTablePreviewModal() {
+            const modal = document.getElementById('tablePreviewModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('closePreviewModalBtn').addEventListener('click', closeTablePreviewModal);
+        document.getElementById('tablePreviewModal').addEventListener('click', (e) => {
+            if (e.target.id === 'tablePreviewModal') closeTablePreviewModal();
+        });
+        document.getElementById('queryThisTableBtn').addEventListener('click', () => {
+            if (!activeModalTable) return;
+            closeTablePreviewModal();
+            const promptText = `${activeModalTable} tablosundaki tüm kayıtları özetle ve listele`;
+            nlQueryInput.value = promptText;
+            updateClearButton();
+            executeNaturalLanguageQuery(promptText);
+        });
+
+        // ER Diyagramı Modalı Kontrolleri
+        function openErDiagramModal() {
+            const modal = document.getElementById('erDiagramModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeErDiagramModal() {
+            const modal = document.getElementById('erDiagramModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        document.getElementById('openErModalBtn').addEventListener('click', openErDiagramModal);
+        document.getElementById('closeErModalBtn').addEventListener('click', closeErDiagramModal);
+        document.getElementById('closeErModalFooterBtn').addEventListener('click', closeErDiagramModal);
+        document.getElementById('erDiagramModal').addEventListener('click', (e) => {
+            if (e.target.id === 'erDiagramModal') closeErDiagramModal();
+        });
+
+        // AI Sorgu Açıklayıcı Aç/Kapa ve Güncelleme
+        document.getElementById('toggleExplainerBtn').addEventListener('click', () => {
+            isExplainerOpen = !isExplainerOpen;
+            const panel = document.getElementById('queryExplanationPanel');
+            const chevron = document.getElementById('explainerChevron');
+            if (isExplainerOpen) {
+                panel.classList.remove('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            } else {
+                panel.classList.add('hidden');
+                chevron.style.transform = 'rotate(-90deg)';
+            }
+        });
+
+        function renderQueryExplanation(resultObj) {
+            queryExplanationText.textContent = resultObj.explanation || "SQL sorgusu şema ilişkilerine göre oluşturuldu.";
+            const bullets = resultObj.bullets || [
+                "🔗 İLİŞKİ: İlgili tablolar Primary Key ve Foreign Key anahtarları üzerinden bağlandı.",
+                "🔍 FİLTRE: Yalnızca geçerli ve yetkili kayıtlar sorgu kapsamına alındı.",
+                "📊 SONUÇ: Veriler okunabilirlik için gruplanıp sıralandı (LIMIT 100)."
+            ];
+            queryExplanationBullets.innerHTML = bullets.map(b => `<li class="flex items-start gap-1.5"><span>${b}</span></li>`).join('');
+        }
+
+        /**
+         * 5. HAZIR ÖRNEK ÇİPLERİNİ OLUŞTURMA
+         */
+        function renderPresetChips() {
+            presetChipsEl.innerHTML = '';
+            PRESET_QUERIES.forEach(preset => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-left px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-indigo-500/15 dark:bg-slate-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-500/40 transition-all cursor-pointer';
+                btn.textContent = preset.label;
+                btn.addEventListener('click', () => {
+                    nlQueryInput.value = preset.question;
+                    updateClearButton();
+                    executeNaturalLanguageQuery(preset.question, preset);
+                });
+                presetChipsEl.appendChild(btn);
+            });
+        }
+
+        /**
+         * 6. SQL SÖZDİZİMİ VURGULAMA (Syntax Highlighter)
+         */
+        function highlightSQL(sqlCode) {
+            let escaped = sqlCode
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            escaped = escaped.replace(/'([^']*)'/g, `<span class="text-amber-300">'$1'</span>`);
+            escaped = escaped.replace(/\b(\d+(\.\d+)?)\b/g, `<span class="text-purple-400">$1</span>`);
+
+            const keywords = [
+                'SELECT', 'FROM', 'WHERE', 'INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'JOIN',
+                'ON', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'OFFSET', 'AS', 'AND', 'OR',
+                'NOT', 'IN', 'IS', 'NULL', 'TRUE', 'FALSE', 'DESC', 'ASC', 'DISTINCT', 'CASE', 'WHEN', 'THEN', 'ELSE', 'END'
+            ];
+            const kwRegex = new RegExp(`\\b(${keywords.join('|')})\\b`, 'gi');
+            escaped = escaped.replace(kwRegex, match => `<span class="text-indigo-400 font-semibold">${match.toUpperCase()}</span>`);
+
+            const funcs = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'DATE_TRUNC', 'TO_CHAR', 'COALESCE', 'LOWER', 'UPPER'];
+            const fnRegex = new RegExp(`\\b(${funcs.join('|')})(?=\\()`, 'gi');
+            escaped = escaped.replace(fnRegex, match => `<span class="text-emerald-400 font-medium">${match.toUpperCase()}</span>`);
+
+            const tables = ['Musteriler', 'Siparisler', 'Urunler'];
+            const tblRegex = new RegExp(`\\b(${tables.join('|')})\\b`, 'g');
+            escaped = escaped.replace(tblRegex, `<span class="text-sky-300 underline decoration-sky-500/40 underline-offset-2">$1</span>`);
+
+            return escaped;
+        }
+
+        /**
+         * 7. GELİŞMİŞ İSTEMCİ İÇİ DİNAMİK SQL & MOCK VERİ MOTORU
+         */
+        function generateDynamicResponse(userText) {
+            const text = userText.toLowerCase();
+
+            // Hazır senaryo eşleşmesi
+            const matchedPreset = PRESET_QUERIES.find(p =>
+                p.question.toLowerCase() === text || p.label.toLowerCase() === text
+            );
+            if (matchedPreset) return matchedPreset;
+
+            // 1. Şehir bazlı sorgular (Konya, İstanbul, Ankara, İzmir vb.)
+            if (text.includes('şehir') || text.includes('sehir') || text.includes('konya') || text.includes('istanbul') || text.includes('ankara') || text.includes('izmir')) {
+                const cities = ['Konya', 'İstanbul', 'Ankara', 'İzmir'];
+                const mentionedCity = cities.find(c => text.includes(c.toLowerCase()));
+
+                const filteredCustomers = mentionedCity
+                    ? MOCK_DB.Musteriler.filter(m => m.sehir.toLowerCase() === mentionedCity.toLowerCase())
+                    : MOCK_DB.Musteriler;
+
+                const rows = filteredCustomers.map(m => {
+                    const userOrders = MOCK_DB.Siparisler.filter(s => s.musteri_id === m.id && s.durum !== 'İptal');
+                    const total = userOrders.reduce((acc, cur) => acc + cur.toplam_tutar, 0);
+                    return {
+                        musteri_id: m.id,
+                        ad_soyad: m.ad_soyad,
+                        sehir: m.sehir,
+                        email: m.email,
+                        telefon: m.telefon,
+                        segment: m.segment,
+                        siparis_sayisi: userOrders.length,
+                        toplam_harcama: formatTL(total)
+                    };
+                }).sort((a, b) => parseFloat(b.toplam_harcama.replace(/\./g, '')) - parseFloat(a.toplam_harcama.replace(/\./g, '')));
+
+                const whereClause = mentionedCity ? `WHERE m.sehir = '${mentionedCity}'` : `WHERE m.sehir IS NOT NULL`;
+
+                return {
+                    question: userText,
+                    explanation: `${mentionedCity ? mentionedCity + ' şehrindeki' : 'Tüm şehirlerdeki'} müşterilerin sipariş hacimleri Musteriler ve Siparisler tabloları birleştirilerek hesaplandı.`,
+                    bullets: [
+                        "🔗 JOIN: Musteriler (m) ve Siparisler (s) tabloları musteri_id üzerinden sol birleştirme (LEFT JOIN) ile bağlandı.",
+                        `🔍 FİLTRE: ${mentionedCity ? `sehir = '${mentionedCity}' koşulu uygulandı ve` : ''} iptal siparişler hariç tutuldu.`,
+                        "📊 SIRALAMA: Toplam harcama tutarına göre büyükten küçüğe sıralandı."
+                    ],
+                    execTime: "0.036 sn",
+                    sql: `SELECT 
+    m.id AS musteri_id,
+    m.ad_soyad,
+    m.sehir,
+    m.email,
+    m.telefon,
+    m.segment,
+    COUNT(s.id) AS siparis_sayisi,
+    COALESCE(SUM(s.toplam_tutar), 0) AS toplam_harcama
+FROM Musteriler m
+LEFT JOIN Siparisler s ON m.id = s.musteri_id AND s.durum != 'İptal'
+${whereClause}
+GROUP BY m.id, m.ad_soyad, m.sehir, m.email, m.telefon, m.segment
+ORDER BY toplam_harcama DESC
+LIMIT 100;`,
+                    data: rows
+                };
+            }
+
+            // 2. Stok / Ürün / Fiyat / En Çok Sorguları
+            if (text.includes('stok') || text.includes('ürün') || text.includes('urun') || text.includes('fiyat') || text.includes('pahalı')) {
+                const isLowStock = text.includes('az') || text.includes('kritik') || text.includes('10');
+                const products = [...MOCK_DB.Urunler]
+                    .filter(u => isLowStock ? u.stok < 10 : true)
+                    .sort((a, b) => isLowStock ? a.stok - b.stok : b.fiyat - a.fiyat)
+                    .map(u => ({
+                        urun_id: u.id,
+                        urun_adi: u.urun_adi,
+                        kategori: u.kategori,
+                        birim_fiyat: formatTL(u.fiyat),
+                        stok: u.stok,
+                        envanter_degeri: formatTL(u.fiyat * u.stok)
+                    }));
+
+                return {
+                    question: userText,
+                    explanation: isLowStock
+                        ? "Urunler tablosunda stok < 10 koşuluna uyan kritik ürünler listelendi."
+                        : "Urunler tablosu birim fiyat ve toplam envanter değerine göre analiz edilerek sıralandı.",
+                    bullets: [
+                        "📦 TABLO: Doğrudan Urunler kataloğu üzerinden envanter analizi yapıldı.",
+                        `🔍 FİLTRE: ${isLowStock ? 'stok < 10 kritik eşiği uygulandı.' : 'Tüm aktif katalog ürünleri dahil edildi.'}`,
+                        "📊 HESAPLAMA: Birim fiyat × stok çarpımı ile toplam envanter değeri türetildi."
+                    ],
+                    execTime: "0.021 sn",
+                    sql: `SELECT 
+    id AS urun_id,
+    urun_adi,
+    kategori,
+    fiyat AS birim_fiyat,
+    stok,
+    (fiyat * stok) AS envanter_degeri
+FROM Urunler
+${isLowStock ? 'WHERE stok < 10' : ''}
+ORDER BY ${isLowStock ? 'stok ASC' : 'fiyat DESC'}
+LIMIT 100;`,
+                    data: products
+                };
+            }
+
+            // 3. İptal / Durum Sorguları
+            if (text.includes('iptal') || text.includes('durum') || text.includes('hazırlanıyor')) {
+                const rows = MOCK_DB.Siparisler.map(s => {
+                    const cust = MOCK_DB.Musteriler.find(m => m.id === s.musteri_id) || {};
+                    const prod = MOCK_DB.Urunler.find(u => u.id === s.urun_id) || {};
+                    return {
+                        siparis_id: s.id,
+                        musteri: cust.ad_soyad || '-',
+                        sehir: cust.sehir || '-',
+                        urun: prod.urun_adi || '-',
+                        adet: s.adet,
+                        toplam_tutar: formatTL(s.toplam_tutar),
+                        durum: s.durum
+                    };
+                }).filter(r => text.includes('iptal') ? r.durum === 'İptal' : true);
+
+                return {
+                    question: userText,
+                    explanation: "Siparisler tablosu Musteriler ve Urunler ile ilişkilendirilerek sipariş durum analizi çıkarıldı.",
+                    bullets: [
+                        "🔗 JOIN: Siparisler tablosu hem Musteriler hem de Urunler tabloları ile birleştirildi.",
+                        `🔍 FİLTRE: ${text.includes('iptal') ? "durum = 'İptal' filtresi uygulandı." : 'Tüm sipariş durumları listelendi.'}`,
+                        "📊 SIRALAMA: Sipariş tarihine göre en yeniden en eskiye sıralandı."
+                    ],
+                    execTime: "0.029 sn",
+                    sql: `SELECT 
+    s.id AS siparis_id,
+    m.ad_soyad AS musteri,
+    m.sehir,
+    u.urun_adi AS urun,
+    s.adet,
+    s.toplam_tutar,
+    s.durum
+FROM Siparisler s
+INNER JOIN Musteriler m ON s.musteri_id = m.id
+INNER JOIN Urunler u ON s.urun_id = u.id
+${text.includes('iptal') ? "WHERE s.durum = 'İptal'" : ''}
+ORDER BY s.siparis_tarihi DESC
+LIMIT 100;`,
+                    data: rows
+                };
+            }
+
+            // 4. Varsayılan: Müşteri Segment & Ortalama Sipariş Analizi
+            const segments = ['VIP', 'Standart', 'Yeni'];
+            const segmentRows = segments.map(seg => {
+                const segCustomers = MOCK_DB.Musteriler.filter(m => m.segment === seg);
+                const segCustomerIds = segCustomers.map(m => m.id);
+                const segOrders = MOCK_DB.Siparisler.filter(s => segCustomerIds.includes(s.musteri_id) && s.durum !== 'İptal');
+                const totalRev = segOrders.reduce((sum, o) => sum + o.toplam_tutar, 0);
+                const avgRev = segOrders.length ? totalRev / segOrders.length : 0;
+
+                return {
+                    segment: seg,
+                    musteri_sayisi: segCustomers.length,
+                    siparis_adedi: segOrders.length,
+                    toplam_ciro: formatTL(totalRev),
+                    ortalama_siparis: formatTL(avgRev)
+                };
+            });
+
+            return {
+                question: userText,
+                explanation: `"${userText}" sorusu KonyalimSQL NLP motoru tarafından analiz edilerek müşteri segmenti bazında ciro ve ortalama sipariş özeti oluşturuldu.`,
+                bullets: [
+                    "🔗 JOIN: Musteriler (m) ve Siparisler (s) tabloları musteri_id üzerinden ilişkilendirildi.",
+                    "🔍 FİLTRE: İptal edilmeyen geçerli siparişler hesaplamaya dahil edildi.",
+                    "📊 GRUPLAMA: Müşteri segmenti (VIP, Standart, Yeni) bazında toplam ve ortalama ciro hesaplandı."
+                ],
+                execTime: "0.041 sn",
+                sql: `SELECT 
+    m.segment,
+    COUNT(DISTINCT m.id) AS musteri_sayisi,
+    COUNT(s.id) AS siparis_adedi,
+    COALESCE(SUM(s.toplam_tutar), 0) AS toplam_ciro,
+    ROUND(COALESCE(AVG(s.toplam_tutar), 0), 2) AS ortalama_siparis
+FROM Musteriler m
+LEFT JOIN Siparisler s ON m.id = s.musteri_id AND s.durum != 'İptal'
+GROUP BY m.segment
+ORDER BY toplam_ciro DESC
+LIMIT 100;`,
+                data: segmentRows
+            };
+        }
+
+        /**
+         * 8. SORGU GEÇMİŞİ (HISTORY) YÖNETİMİ
+         */
+        function addToQueryHistory(queryItem) {
+            const timestamp = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            // Aynı soru en üstteyse tekrar ekleme
+            if (queryHistory.length > 0 && queryHistory[0].question === queryItem.question) return;
+
+            queryHistory.unshift({
+                ...queryItem,
+                timestamp
+            });
+            if (queryHistory.length > 15) queryHistory.pop();
+            renderHistoryMenu();
+        }
+
+        function renderHistoryMenu() {
+            const container = document.getElementById('historyListContainer');
+            const badge = document.getElementById('historyCountBadge');
+            badge.textContent = queryHistory.length;
+
+            if (queryHistory.length === 0) {
+                container.innerHTML = `<p class="p-4 text-center text-xs text-slate-400">Henüz kayıtlı sorgu geçmişi yok.</p>`;
+                return;
+            }
+
+            container.innerHTML = queryHistory.map((item, idx) => `
+                <button type="button" onclick="restoreHistoryItem(${idx})" class="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer block">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${item.question}</span>
+                        <span class="text-[10px] font-mono text-slate-400 shrink-0">${item.timestamp}</span>
+                    </div>
+                    <p class="font-mono text-[10px] text-indigo-500 dark:text-indigo-400 truncate">${item.sql.replace(/\s+/g, ' ')}</p>
+                </button>
+            `).join('');
+        }
+
+        window.restoreHistoryItem = function(idx) {
+            const item = queryHistory[idx];
+            if (!item) return;
+            document.getElementById('historyDropdownMenu').classList.add('hidden');
+            nlQueryInput.value = item.question;
+            updateClearButton();
+            currentQueryResult = item;
+            sqlHighlightedView.innerHTML = highlightSQL(item.sql);
+            sqlRawEditor.value = item.sql;
+            renderQueryExplanation(item);
+            setGuardrailBadge(true);
+            renderResultsTable(item.data, item.execTime);
+            showToast("Geçmiş sorgu geri yüklendi.");
+        };
+
+        document.getElementById('historyDropdownBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('historyDropdownMenu').classList.toggle('hidden');
+        });
+        document.addEventListener('click', () => {
+            document.getElementById('historyDropdownMenu').classList.add('hidden');
+        });
+        document.getElementById('historyDropdownMenu').addEventListener('click', (e) => e.stopPropagation());
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+            queryHistory = [];
+            renderHistoryMenu();
+            showToast("Sorgu geçmişi temizlendi.");
+        });
+
+        /**
+         * 9. SORGU YÜRÜTME VE YAZIM (TYPEWRITER) ANİMASYONU
+         */
+        async function executeNaturalLanguageQuery(questionText, presetObj = null) {
+            const cleanText = questionText.trim();
+            if (!cleanText) {
+                showToast("Lütfen önce bir soru yazın veya hazır örneklerden seçin.", "warning");
+                nlQueryInput.focus();
+                return;
+            }
+
+            // Güvenlik banner'ını gizle ve düzenleme modunu kapat
+            document.getElementById('securityAlertBanner').classList.add('hidden');
+            if (isEditingSql) toggleSqlEditMode(false);
+
+            askSqlBtn.disabled = true;
+            askSqlBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            aiThinkingBar.classList.remove('hidden');
+            aiThinkingText.textContent = "KonyalimSQL şema bağlamı (DDL) ve ilişkiler analiz ediliyor...";
+
+            const resultObj = presetObj || generateDynamicResponse(cleanText);
+            currentQueryResult = resultObj;
+            sortState = { column: null, asc: true };
+            tableFilterText = "";
+            tableFilterInput.value = "";
+
+            await new Promise(r => setTimeout(r, 340));
+            aiThinkingText.textContent = "SQL sorgusu üretiliyor ve Read-Only güvenlik kalkanından geçiriliyor...";
+
+            sqlRawEditor.value = resultObj.sql;
+            await streamSqlText(resultObj.sql);
+
+            aiThinkingBar.classList.add('hidden');
+            askSqlBtn.disabled = false;
+            askSqlBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+
+            setGuardrailBadge(true);
+            renderQueryExplanation(resultObj);
+            renderResultsTable(resultObj.data, resultObj.execTime);
+            addToQueryHistory(resultObj);
+        }
+
+        function streamSqlText(fullSql) {
+            return new Promise(resolve => {
+                let index = 0;
+                const step = Math.max(4, Math.ceil(fullSql.length / 26));
+                const interval = setInterval(() => {
+                    index += step;
+                    if (index >= fullSql.length) {
+                        sqlHighlightedView.innerHTML = highlightSQL(fullSql);
+                        clearInterval(interval);
+                        resolve();
+                    } else {
+                        sqlHighlightedView.innerHTML = highlightSQL(fullSql.slice(0, index)) + '<span class="inline-block w-2 h-4 bg-indigo-400 animate-pulse ml-0.5 align-middle"></span>';
+                    }
+                }, 18);
+            });
+        }
+
+        /**
+         * 10. READ-ONLY GÜVENLİK KALKANI VE GÜVENLİK LOGU
+         */
+        function validateReadOnlySQL(sql) {
+            const forbidden = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|REPLACE|GRANT|REVOKE)\b/i;
+            const match = sql.match(forbidden);
+            if (match) {
+                return { valid: false, keyword: match[0].toUpperCase() };
+            }
+            if (!/^\s*(SELECT|WITH)\b/i.test(sql)) {
+                return { valid: false, keyword: "GEÇERSİZ İFADE" };
+            }
+            return { valid: true };
+        }
+
+        function logSecurityViolation(keyword, rawSql) {
+            const time = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            securityLogs.unshift({
+                keyword,
+                snippet: rawSql.replace(/\s+/g, ' ').slice(0, 48),
+                time
+            });
+
+            document.getElementById('securityLogCount').textContent = `${securityLogs.length} Engel`;
+            const listEl = document.getElementById('securityLogList');
+            listEl.innerHTML = securityLogs.map(log => `
+                <div class="p-1.5 rounded bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-mono">
+                    <div class="flex justify-between font-bold">
+                        <span>[${log.keyword}] ENGELLENDİ</span>
+                        <span>${log.time}</span>
+                    </div>
+                    <div class="truncate opacity-80">${log.snippet}...</div>
+                </div>
+            `).join('');
+
+            // Kırmızı Uyarı Banner'ını Göster
+            const banner = document.getElementById('securityAlertBanner');
+            const msgEl = document.getElementById('securityAlertMessage');
+            msgEl.innerHTML = `Sorgu içerisinde tespit edilen <code class="px-1.5 py-0.5 rounded bg-rose-500/20 font-mono font-bold text-rose-500">${keyword}</code> komutu <strong>KonyalimSQL Read-Only Güvenlik Kalkanı</strong> tarafından engellendi. Veritabanı bütünlüğü korundu ve olay güvenlik denetim loguna kaydedildi.`;
+            banner.classList.remove('hidden');
+            setTimeout(() => banner.classList.remove('animate-pulse'), 1500);
+            lucide.createIcons();
+        }
+
+        document.getElementById('dismissSecurityBannerBtn').addEventListener('click', () => {
+            document.getElementById('securityAlertBanner').classList.add('hidden');
+        });
+
+        function setGuardrailBadge(isValid, blockedWord = '') {
+            if (isValid) {
+                guardrailStatusBadge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20";
+                guardrailStatusBadge.innerHTML = `<i data-lucide="check-circle-2" class="w-3 h-3"></i><span>AST Doğrulandı (Salt Okunur)</span>`;
+            } else {
+                guardrailStatusBadge.className = "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30";
+                guardrailStatusBadge.innerHTML = `<i data-lucide="shield-alert" class="w-3 h-3"></i><span>Engellendi: ${blockedWord} Yasaklı</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        /**
+         * 11. SONUÇ TABLOSU RENDER, FİLTRELEME VE SIRALAMA
+         */
+        function renderResultsTable(rows, execTime = "0.035 sn") {
+            const filteredRows = tableFilterText
+                ? rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(tableFilterText)))
+                : rows;
+
+            rowCountBadge.textContent = `${filteredRows.length} satır`;
+            execTimeBadge.textContent = execTime;
+
+            if (!filteredRows || filteredRows.length === 0) {
+                resultsTableHead.innerHTML = '';
+                resultsTableBody.innerHTML = `<tr><td class="p-8 text-center text-slate-400 text-xs">Filtreye veya sorguya uygun kayıt bulunamadı.</td></tr>`;
+                return;
+            }
+
+            const columns = Object.keys(filteredRows[0]);
+
+            resultsTableHead.innerHTML = `
+                <tr>
+                    ${columns.map(col => {
+                        const isSorted = sortState.column === col;
+                        const arrow = isSorted ? (sortState.asc ? '↑' : '↓') : '↕';
+                        return `
+                            <th onclick="sortTableByColumn('${col}')" class="px-4 sm:px-6 py-3 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors select-none whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span>${col}</span>
+                                    <span class="text-[10px] ${isSorted ? 'text-indigo-500 font-bold' : 'text-slate-400'}">${arrow}</span>
+                                </div>
+                            </th>
+                        `;
+                    }).join('')}
+                </tr>
+            `;
+
+            resultsTableBody.innerHTML = filteredRows.map(row => `
+                <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition-colors">
+                    ${columns.map(col => {
+                        const rawVal = row[col];
+                        const val = maskSensitiveValue(col, rawVal);
+                        const isMasked = userRole === 'intern' && (col.toLowerCase().includes('email') || col.toLowerCase().includes('telefon'));
+                        const isCurrencyOrNumber = typeof val === 'number' || String(val).includes('₺');
+                        const isBadge = col === 'segment' || col === 'durum';
+
+                        let cellContent = `<span class="text-slate-700 dark:text-slate-200">${val}</span>`;
+
+                        if (isMasked) {
+                            cellContent = `<span class="inline-flex items-center gap-1 font-mono text-xs px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20" title="KVKK / Stajyer Rolü Maskeli Veri">🔒 ${val}</span>`;
+                        } else if (isBadge) {
+                            let badgeClass = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+                            if (val === 'VIP' || val === 'Teslim Edildi') badgeClass = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20';
+                            if (val === 'İptal') badgeClass = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20';
+                            if (val === 'Hazırlanıyor' || val === 'Yeni') badgeClass = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20';
+                            cellContent = `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${badgeClass}">${val}</span>`;
+                        } else if ((col === 'stok' || col === 'kalan_stok') && Number(val) < 10) {
+                            cellContent = `<span class="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-rose-500/15 text-rose-500">${val} adet</span>`;
+                        } else if (isCurrencyOrNumber) {
+                            cellContent = `<span class="font-mono text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100">${val}</span>`;
+                        }
+
+                        return `<td class="px-4 sm:px-6 py-3 whitespace-nowrap">${cellContent}</td>`;
+                    }).join('')}
+                </tr>
+            `).join('');
+
+            // Grafik sekmesi aktifse grafiği de canlı güncelle
+            if (activeResultView === 'chart') {
+                renderResultsChart(filteredRows);
+            }
+        }
+
+        /**
+         * 11B. OTOMATİK GRAFİK GÖRÜNÜMÜ (Chart.js Entegrasyonu)
+         */
+        window.switchResultView = function(view) {
+            activeResultView = view;
+            const tableContainer = document.getElementById('tableViewContainer');
+            const chartContainer = document.getElementById('chartViewContainer');
+            const tableBtn = document.getElementById('viewTabTableBtn');
+            const chartBtn = document.getElementById('viewTabChartBtn');
+
+            if (view === 'table') {
+                tableContainer.classList.remove('hidden');
+                chartContainer.classList.add('hidden');
+                tableBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer";
+                chartBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-all cursor-pointer";
+            } else {
+                tableContainer.classList.add('hidden');
+                chartContainer.classList.remove('hidden');
+                chartBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs flex items-center gap-1.5 transition-all cursor-pointer";
+                tableBtn.className = "px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5 transition-all cursor-pointer";
+
+                const filteredRows = tableFilterText
+                    ? currentQueryResult.data.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(tableFilterText)))
+                    : currentQueryResult.data;
+                renderResultsChart(filteredRows);
+            }
+            lucide.createIcons();
+        };
+
+        window.setChartType = function(type) {
+            currentChartType = type;
+            const barBtn = document.getElementById('chartTypeBarBtn');
+            const doughnutBtn = document.getElementById('chartTypeDoughnutBtn');
+
+            if (type === 'bar') {
+                barBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white flex items-center gap-1 cursor-pointer";
+                doughnutBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1 cursor-pointer";
+            } else {
+                doughnutBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white flex items-center gap-1 cursor-pointer";
+                barBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1 cursor-pointer";
+            }
+
+            const filteredRows = tableFilterText
+                ? currentQueryResult.data.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(tableFilterText)))
+                : currentQueryResult.data;
+            renderResultsChart(filteredRows);
+        };
+
+        function parseNumericMetric(val) {
+            if (typeof val === 'number') return val;
+            const str = String(val).trim();
+            if (!str.includes('₺') && isNaN(Number(str))) return NaN;
+            const cleaned = str.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
+            return parseFloat(cleaned);
+        }
+
+        function renderResultsChart(rows) {
+            const canvasWrapper = document.getElementById('chartCanvasWrapper');
+            const emptyState = document.getElementById('chartEmptyState');
+            const controlsBar = document.getElementById('chartControlsBar');
+
+            if (!rows || rows.length === 0) {
+                canvasWrapper.classList.add('hidden');
+                controlsBar.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            const cols = Object.keys(rows[0]);
+            // ID olmayan sayısal veya para (₺) kolonunu bul (öncelik para/tutar/ciro/adet kolonlarında)
+            const numericCols = cols.filter(c => {
+                if (c.toLowerCase().endsWith('id')) return false;
+                return rows.every(r => !isNaN(parseNumericMetric(r[c])));
+            });
+
+            // En anlamlı metriği seç (varsa son sayısal kolon genelde toplam tutar/ciro olur)
+            const metricCol = numericCols[numericCols.length - 1];
+            // Etiket (Kategori) kolonunu bul
+            const labelCol = cols.find(c => !numericCols.includes(c) && !c.toLowerCase().endsWith('id') && !c.includes('email') && !c.includes('telefon')) || cols[0];
+
+            if (!metricCol) {
+                canvasWrapper.classList.add('hidden');
+                controlsBar.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            canvasWrapper.classList.remove('hidden');
+            controlsBar.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            const isCurrency = String(rows[0][metricCol]).includes('₺');
+            const labels = rows.map(r => String(r[labelCol]));
+            const values = rows.map(r => parseNumericMetric(r[metricCol]));
+
+            document.getElementById('chartTitleText').textContent = `${labelCol.toUpperCase()} Bazında ${metricCol.toUpperCase()} Analizi`;
+            document.getElementById('chartSubtitleText').textContent = `X Ekseni: ${labelCol} • Metrik: ${metricCol} (${rows.length} kayıt)`;
+
+            if (resultsChartInstance) {
+                resultsChartInstance.destroy();
+            }
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#cbd5e1' : '#334155';
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
+
+            const palette = [
+                'rgba(99, 102, 241, 0.85)',
+                'rgba(16, 185, 129, 0.85)',
+                'rgba(139, 92, 246, 0.85)',
+                'rgba(245, 158, 11, 0.85)',
+                'rgba(14, 165, 233, 0.85)',
+                'rgba(244, 63, 94, 0.85)'
+            ];
+
+            const ctx = document.getElementById('resultsChartCanvas').getContext('2d');
+            resultsChartInstance = new Chart(ctx, {
+                type: currentChartType,
+                data: {
+                    labels,
+                    datasets: [{
+                        label: metricCol,
+                        data: values,
+                        backgroundColor: palette,
+                        borderColor: isDark ? '#0f172a' : '#ffffff',
+                        borderWidth: currentChartType === 'doughnut' ? 2 : 0,
+                        borderRadius: currentChartType === 'bar' ? 8 : 0,
+                        maxBarThickness: 56
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: currentChartType === 'doughnut',
+                            position: 'right',
+                            labels: { color: textColor, font: { family: 'Inter', size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed.y !== undefined ? context.parsed.y : context.parsed;
+                                    return isCurrency
+                                        ? ` ${metricCol}: ${Number(val).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`
+                                        : ` ${metricCol}: ${Number(val).toLocaleString('tr-TR')}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: currentChartType === 'bar' ? {
+                        x: {
+                            ticks: { color: textColor, font: { family: 'Inter', size: 11 } },
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: textColor,
+                                font: { family: 'JetBrains Mono', size: 11 },
+                                callback: function(value) {
+                                    return isCurrency ? Number(value).toLocaleString('tr-TR') + ' ₺' : value;
+                                }
+                            },
+                            grid: { color: gridColor }
+                        }
+                    } : {}
+                }
+            });
+        }
+
+        tableFilterInput.addEventListener('input', (e) => {
+            tableFilterText = e.target.value.trim().toLowerCase();
+            renderResultsTable(currentQueryResult.data, currentQueryResult.execTime);
+        });
+
+        window.sortTableByColumn = function(col) {
+            if (!currentQueryResult || !currentQueryResult.data) return;
+
+            if (sortState.column === col) {
+                sortState.asc = !sortState.asc;
+            } else {
+                sortState.column = col;
+                sortState.asc = true;
+            }
+
+            const sorted = [...currentQueryResult.data].sort((a, b) => {
+                const valA = a[col];
+                const valB = b[col];
+
+                const numA = parseFloat(String(valA).replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
+                const numB = parseFloat(String(valB).replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
+
+                if (!isNaN(numA) && !isNaN(numB)) {
+                    return sortState.asc ? numA - numB : numB - numA;
+                }
+                return sortState.asc
+                    ? String(valA).localeCompare(String(valB), 'tr')
+                    : String(valB).localeCompare(String(valA), 'tr');
+            });
+
+            currentQueryResult.data = sorted;
+            renderResultsTable(sorted, currentQueryResult.execTime);
+        };
+
+        /**
+         * 12. SQL DÜZENLEME, KOPYALAMA VE DIŞA AKTARMA (CSV / JSON)
+         */
+        function toggleSqlEditMode(forceState = null) {
+            isEditingSql = forceState !== null ? forceState : !isEditingSql;
+            if (isEditingSql) {
+                sqlHighlightedView.classList.add('hidden');
+                sqlRawEditor.classList.remove('hidden');
+                runEditedSqlBtn.classList.remove('hidden');
+                editSqlBtnText.textContent = "Vazgeç";
+                sqlRawEditor.focus();
+            } else {
+                sqlHighlightedView.classList.remove('hidden');
+                sqlRawEditor.classList.add('hidden');
+                runEditedSqlBtn.classList.add('hidden');
+                editSqlBtnText.textContent = "Sorguyu Düzenle";
+            }
+        }
+
+        toggleEditSqlBtn.addEventListener('click', () => toggleSqlEditMode());
+
+        runEditedSqlBtn.addEventListener('click', () => {
+            const customSql = sqlRawEditor.value.trim();
+            const check = validateReadOnlySQL(customSql);
+
+            if (!check.valid) {
+                setGuardrailBadge(false, check.keyword);
+                logSecurityViolation(check.keyword, customSql);
+                showToast(`Güvenlik Engeli: "${check.keyword}" komutuna izin verilmiyor!`, "error");
+                return;
+            }
+
+            document.getElementById('securityAlertBanner').classList.add('hidden');
+            setGuardrailBadge(true);
+            currentQueryResult.sql = customSql;
+            sqlHighlightedView.innerHTML = highlightSQL(customSql);
+            toggleSqlEditMode(false);
+            renderResultsTable(currentQueryResult.data, "0.027 sn");
+            addToQueryHistory({
+                ...currentQueryResult,
+                question: `[Manuel SQL] ${currentQueryResult.question}`
+            });
+            showToast("Düzenlenen SELECT sorgusu doğrulandı ve çalıştırıldı.");
+        });
+
+        copySqlBtn.addEventListener('click', () => {
+            const textToCopy = isEditingSql ? sqlRawEditor.value : currentQueryResult.sql;
+            const tempArea = document.createElement('textarea');
+            tempArea.value = textToCopy;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempArea);
+            showToast("SQL sorgusu panoya kopyalandı!");
+        });
+
+        // CSV İndir
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            const rows = currentQueryResult.data;
+            if (!rows || !rows.length) return;
+
+            const headers = Object.keys(rows[0]);
+            const csvLines = [
+                headers.join(';'),
+                ...rows.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(';'))
+            ];
+            const blob = new Blob(["\uFEFF" + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            triggerDownload(blob, 'konyalimsql_sonuclar.csv');
+            showToast("Sonuçlar CSV olarak indirildi.");
+        });
+
+        // JSON İndir
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            const rows = currentQueryResult.data;
+            if (!rows || !rows.length) return;
+
+            const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+            triggerDownload(blob, 'konyalimsql_sonuclar.json');
+            showToast("Sonuçlar JSON olarak indirildi.");
+        });
+
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        /**
+         * 13. OLAY DİNLEYİCİLERİ VE BAŞLATMA
+         */
+        function updateClearButton() {
+            if (nlQueryInput.value.trim().length > 0) {
+                clearInputBtn.classList.remove('hidden');
+            } else {
+                clearInputBtn.classList.add('hidden');
+            }
+        }
+
+        nlQueryInput.addEventListener('input', updateClearButton);
+        nlQueryInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                executeNaturalLanguageQuery(nlQueryInput.value);
+            }
+        });
+
+        clearInputBtn.addEventListener('click', () => {
+            nlQueryInput.value = '';
+            updateClearButton();
+            nlQueryInput.focus();
+        });
+
+        askSqlBtn.addEventListener('click', () => {
+            executeNaturalLanguageQuery(nlQueryInput.value);
+        });
+
+        schemaSearchInput.addEventListener('input', (e) => {
+            renderSchema(e.target.value);
+        });
+
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            if (activeResultView === 'chart') {
+                renderResultsChart(currentQueryResult.data);
+            }
+        });
+
+        const schemaSidebar = document.getElementById('schemaSidebar');
+        const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+
+        function openMobileSidebar() {
+            schemaSidebar.classList.remove('-translate-x-full');
+            sidebarBackdrop.classList.remove('hidden');
+        }
+        function closeMobileSidebar() {
+            schemaSidebar.classList.add('-translate-x-full');
+            sidebarBackdrop.classList.add('hidden');
+        }
+
+        document.getElementById('mobileSchemaBtn').addEventListener('click', openMobileSidebar);
+        document.getElementById('closeSchemaBtn').addEventListener('click', closeMobileSidebar);
+        sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderSchema();
+            renderPresetChips();
+
+            const initialPreset = PRESET_QUERIES[0];
+            nlQueryInput.value = initialPreset.question;
+            updateClearButton();
+            sqlHighlightedView.innerHTML = highlightSQL(initialPreset.sql);
+            sqlRawEditor.value = initialPreset.sql;
+            renderQueryExplanation(initialPreset);
+            renderResultsTable(initialPreset.data, initialPreset.execTime);
+            addToQueryHistory(initialPreset);
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
